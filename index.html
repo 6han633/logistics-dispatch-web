@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%23356cf6'/%3E%3Ctext x='20' y='27' text-anchor='middle' font-size='22' fill='white'%3E%E8%BF%90%3C/text%3E%3C/svg%3E">
+  <title>运流 · 物流调度</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="运流首页" data-page="overview">
+        <span class="brand-mark">运</span>
+        <span class="brand-copy"><strong>运流</strong><small>LOGISTICS DESK</small></span>
+      </a>
+      <div class="nav-caption">工作台</div>
+      <nav class="main-nav" aria-label="主导航">
+        <button class="nav-item active" data-page="overview"><span class="nav-icon">◫</span>调度总览</button>
+        <button class="nav-item" data-page="orders"><span class="nav-icon">▤</span>订单管理<span class="nav-count" id="pending-nav-count">0</span></button>
+        <button class="nav-item" data-page="resources"><span class="nav-icon">♙</span>司机车辆</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="storage-card">
+          <span class="storage-check">✓</span>
+          <div><strong>记录自动保存</strong><small>保存在当前浏览器</small></div>
+        </div>
+        <div class="user-card"><span class="user-avatar">调</span><span><strong>调度中心</strong><small>物流运营</small></span><span class="user-dots">···</span></div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="breadcrumb"><span>工作台</span><span class="crumb-divider">/</span><strong id="breadcrumb-current">调度总览</strong></div>
+        <div class="top-actions">
+          <span class="save-indicator"><i></i>自动保存中</span>
+          <button class="button button-quiet" id="export-button" title="下载所有订单和运力记录的 JSON 备份">↓ <span>备份数据</span></button>
+          <button class="button button-quiet" id="import-button" title="从 JSON 备份恢复记录">↑ <span>导入数据</span></button>
+          <input id="import-file" type="file" accept="application/json,.json" hidden>
+          <span class="top-avatar">调</span>
+        </div>
+      </header>
+
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+      <section id="overview-page" class="page-content">
+        <div class="welcome-row">
+          <div><div class="eyebrow">星期 <span id="weekday"></span> · <span id="today"></span></div><h1>调度总览</h1><p class="page-lead">早上好，今天的运输任务准备就绪了吗？</p></div>
+          <button class="button button-primary" data-action="new-order"><span class="plus">＋</span> 新建订单</button>
+        </div>
+        <div class="stats-grid">
+          <article class="stat-card"><div class="stat-head"><span>全部订单</span><span class="stat-icon blue">▤</span></div><div class="stat-number" id="stat-orders">0</div><div class="stat-foot"><span class="stat-meta">当前登记订单总数</span></div></article>
+          <article class="stat-card"><div class="stat-head"><span>待调度</span><span class="stat-icon amber">◷</span></div><div class="stat-number" id="stat-pending">0</div><div class="stat-foot"><span class="stat-dot amber-dot"></span><span class="stat-meta">等待安排司机和车辆</span></div></article>
+          <article class="stat-card"><div class="stat-head"><span>运输途中</span><span class="stat-icon violet">↗</span></div><div class="stat-number" id="stat-transit">0</div><div class="stat-foot"><span class="stat-dot violet-dot"></span><span class="stat-meta">正在执行运输任务</span></div></article>
+          <article class="stat-card"><div class="stat-head"><span>空闲运力</span><span class="stat-icon green">✓</span></div><div class="stat-number" id="stat-capacity">0<small> 司机 · 0 车辆</small></div><div class="stat-foot"><span class="stat-dot green-dot"></span><span class="stat-meta">可立即安排</span></div></article>
+        </div>
+        <div class="dashboard-grid">
+          <section class="panel orders-panel">
+            <div class="panel-heading"><div><h2>待调度订单</h2><p>需要安排运输资源的订单</p></div><button class="text-button" data-page="orders">全部订单 <span>→</span></button></div>
+            <div id="overview-orders" class="compact-order-list"></div>
+          </section>
+          <section class="panel capacity-panel">
+            <div class="panel-heading"><div><h2>可用运力</h2><p>当前空闲的司机与车辆</p></div><button class="icon-button" data-page="resources" aria-label="查看全部运力">↗</button></div>
+            <div class="capacity-block"><div class="capacity-title"><span class="mini-icon driver-icon">♙</span><strong>空闲司机</strong><span id="driver-capacity-count" class="capacity-count">0</span></div><div id="overview-drivers" class="resource-preview"></div></div>
+            <div class="capacity-block"><div class="capacity-title"><span class="mini-icon vehicle-icon">▣</span><strong>空闲车辆</strong><span id="vehicle-capacity-count" class="capacity-count">0</span></div><div id="overview-vehicles" class="resource-preview"></div></div>
+          </section>
+        </div>
+        <section class="panel recent-panel"><div class="panel-heading"><div><h2>最近订单</h2><p>查看近期订单状态</p></div><button class="text-button" data-page="orders">查看订单 <span>→</span></button></div><div class="table-wrap"><table><thead><tr><th>订单编号</th><th>客户</th><th>运输路线</th><th>到货日期</th><th>状态</th><th></th></tr></thead><tbody id="recent-orders"></tbody></table></div></section>
+      </section>
+
+      <section id="orders-page" class="page-content" hidden>
+        <div class="welcome-row"><div><div class="eyebrow">运输任务</div><h1>订单管理</h1><p class="page-lead">集中管理订单，及时安排每一趟运输。</p></div><button class="button button-primary" data-action="new-order"><span class="plus">＋</span> 新建订单</button></div>
+        <section class="panel order-management">
+          <div class="order-toolbar"><div class="filter-tabs" id="order-filters"></div><label class="search-box"><span>⌕</span><input id="order-search" type="search" placeholder="搜索订单号、客户或地点"></label></div>
+          <div class="table-wrap"><table><thead><tr><th>订单信息</th><th>运输路线</th><th>货物 / 重量</th><th>到货日期</th><th>状态</th><th class="actions-heading">操作</th></tr></thead><tbody id="orders-table"></tbody></table></div>
+          <div id="orders-empty" class="empty-state" hidden><span>▤</span><strong>还没有匹配的订单</strong><p>试试更换筛选条件，或创建一笔新订单。</p><button class="button button-secondary" data-action="new-order">新建订单</button></div>
+          <div class="table-footer"><span id="orders-total">共 0 个订单</span><span>记录自动保存在此浏览器</span></div>
+        </section>
+      </section>
+
+      <section id="resources-page" class="page-content" hidden>
+        <div class="welcome-row"><div><div class="eyebrow">运输资源</div><h1>司机与车辆</h1><p class="page-lead">维护运力信息，掌握当前可用状态。</p></div><button class="button button-primary" data-action="new-resource"><span class="plus">＋</span> 添加资源</button></div>
+        <div class="resource-summary">
+          <article class="summary-card"><span class="summary-symbol blue">♙</span><span><small>司机总数</small><strong id="resource-driver-total">0</strong></span><span class="summary-extra" id="resource-driver-free">0 位空闲</span></article>
+          <article class="summary-card"><span class="summary-symbol green">▣</span><span><small>车辆总数</small><strong id="resource-vehicle-total">0</strong></span><span class="summary-extra" id="resource-vehicle-free">0 辆空闲</span></article>
+          <article class="summary-card"><span class="summary-symbol violet">↗</span><span><small>运输中</small><strong id="resource-busy-total">0</strong></span><span class="summary-extra">司机当前任务数</span></article>
+        </div>
+        <section class="panel resources-panel">
+          <div class="order-toolbar"><div class="filter-tabs resource-tabs"><button class="filter-tab active" data-resource-tab="drivers">司机 <span id="drivers-tab-count">0</span></button><button class="filter-tab" data-resource-tab="vehicles">车辆 <span id="vehicles-tab-count">0</span></button></div><span class="table-hint">派单后状态自动更新，完成后恢复空闲</span></div>
+          <div id="drivers-list" class="resource-grid"></div>
+          <div id="vehicles-list" class="resource-grid" hidden></div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="modal" class="modal">
+    <form id="modal-form" method="dialog" novalidate>
+      <div class="modal-heading"><div><span class="eyebrow" id="modal-kicker">新建记录</span><h2 id="modal-title">新建订单</h2></div><button type="button" class="modal-close" data-close-modal aria-label="关闭">×</button></div>
+      <div id="modal-fields" class="modal-fields"></div>
+      <p class="form-error" id="form-error" role="alert"></p>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close-modal>取消</button><button type="submit" class="button button-primary" id="modal-submit">保存订单</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dispatch-modal" class="modal dispatch-modal">
+    <form id="dispatch-form" method="dialog" novalidate>
+      <div class="modal-heading"><div><span class="eyebrow">安排运输资源</span><h2>确认派单</h2></div><button type="button" class="modal-close" data-close-dispatch aria-label="关闭">×</button></div>
+      <p class="dispatch-order-label" id="dispatch-order-label"></p>
+      <div id="dispatch-fields" class="modal-fields"></div>
+      <p class="form-error" id="dispatch-error" role="alert"></p>
+      <div class="modal-actions"><button type="button" class="button button-quiet" data-close-dispatch>取消</button><button type="submit" class="button button-primary">确认派单</button></div>
+    </form>
+  </dialog>
+
+  <script src="./app.js"></script>
+</body>
+</html>
